@@ -5,6 +5,7 @@ const types = {
   "index.html": "text/html; charset=utf-8",
   "app.css": "text/css; charset=utf-8",
   "app.js": "text/javascript; charset=utf-8",
+  "face-id.js": "text/javascript; charset=utf-8",
   "sw.js": "text/javascript; charset=utf-8",
   "manifest.webmanifest": "application/manifest+json",
   "icon-192.png": "image/png",

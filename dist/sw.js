@@ -1,10 +1,11 @@
 const cachePrefix = "app-soma:";
 // Bump the version when changing a cached file.
-const cacheName = cachePrefix + "v13";
+const cacheName = cachePrefix + "v15";
 const shell = [
   "./index.html",
   "./app.css",
   "./app.js",
+  "./face-id.js",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png",

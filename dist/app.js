@@ -5,6 +5,7 @@ const maxWholeDigits = 12;
 const privacyDelay = 5000;
 const privacyLockKey = "app-soma:privacidade";
 const privacyPin = "2258";
+const faceStorageKey = "app-soma:face-id";
 const numberFormat = new Intl.NumberFormat("pt-BR");
 const timeFormat = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const app = document.querySelector(".app");
@@ -12,6 +13,10 @@ const privacyScreen = document.querySelector("#privacy-screen");
 const privacyActivate = document.querySelector("#privacy-activate");
 const privacyClock = document.querySelector("#privacy-clock");
 const privacyPad = document.querySelector("#privacy-pad");
+const faceSettings = document.querySelector("#face-settings");
+const faceManage = document.querySelector("#face-manage");
+const faceUnlock = document.querySelector("#face-unlock");
+const faceMessage = document.querySelector("#face-message");
 const themeColor = document.querySelector('meta[name="theme-color"]');
 const defaultThemeColor = themeColor.content;
 const calculator = document.querySelector("#calculator");
@@ -22,6 +27,9 @@ const entriesList = document.querySelector("#entries");
 const empty = document.querySelector("#empty");
 const reset = document.querySelector("#reset");
 const resetDialog = document.querySelector("#reset-dialog");
+const removalTitle = document.querySelector("#reset-title");
+const removalDescription = document.querySelector("#reset-description");
+const confirmRemoval = document.querySelector("#confirm-reset");
 const entryMessage = document.querySelector("#entry-message");
 const historyMessage = document.querySelector("#history-message");
 const addButton = document.querySelector("[data-action=add]");
@@ -34,12 +42,17 @@ let entries = [];
 let storageDay = localDay(new Date());
 let dayTimer;
 let saving = false;
+let entryToDelete = null;
 let savedTimer;
 let privacyTimer;
 let privacyClockTimer;
 let lastActivity = Date.now();
 let focusBeforePrivacy;
 let privacyEntry = "";
+let faceAuth;
+let faceCredential;
+let faceSetupPending = false;
+let faceRequest;
 
 function readDraft() {
   try {
@@ -87,12 +100,15 @@ function readStorage(now = new Date()) {
       throw new Error("Formato de valores inválido.");
     }
 
-    const { cents, savedAt } = entry;
+    const { id, cents, savedAt } = entry;
     const validTime = typeof savedAt === "number" && !Number.isNaN(new Date(savedAt).getTime());
-    return { cents, savedAt: validTime ? savedAt : null };
+    const entryId = typeof id === "string" && id ? id : "legacy-" + day + "-" + index;
+    return { id: entryId, cents, savedAt: validTime ? savedAt : null };
   });
 
-  if (savedDay === day) return { day, entries: restored, needsWrite: false };
+  if (savedDay === day) {
+    return { day, entries: restored, needsWrite: restored.some((entry, index) => entry.id !== values[index]?.id) };
+  }
 
   const latestDated = restored.findLast((entry) => entry.savedAt !== null);
   const undatedDay = latestDated ? localDay(new Date(latestDated.savedAt)) : day;
@@ -139,17 +155,31 @@ function renderHistory() {
     const cents = BigInt(entry.cents);
     sum += cents;
     const item = document.createElement("li");
+    const details = document.createElement("div");
+    details.className = "entry-details";
     if (entry.savedAt !== null) {
       const time = document.createElement("time");
       time.dateTime = new Date(entry.savedAt).toISOString();
       time.textContent = timeFormat.format(entry.savedAt);
-      item.append(time);
+      details.append(time);
     }
 
     const value = document.createElement("span");
     value.className = "entry-value";
     value.textContent = formatCents(cents);
-    item.append(value);
+    details.append(value);
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "entry-delete";
+    remove.dataset.removeEntry = entry.id;
+    remove.setAttribute("aria-label", "Apagar " + value.textContent);
+    const icon = document.createElement("span");
+    icon.className = "trash-icon";
+    icon.setAttribute("aria-hidden", "true");
+    remove.append(icon);
+
+    item.append(details, remove);
     items.prepend(item);
   }
   entriesList.replaceChildren(items);
@@ -290,7 +320,10 @@ async function addDraft() {
   saving = true;
 
   try {
-    await updateStorage((current, savedAt) => [...current, { cents: cents.toString(), savedAt }]);
+    await updateStorage((current, savedAt) => [
+      ...current,
+      { id: crypto.getRandomValues(new Uint32Array(4)).join("-"), cents: cents.toString(), savedAt },
+    ]);
     draft = "";
     persistDraft();
     renderDraft();
@@ -306,6 +339,7 @@ async function addDraft() {
 
 function renderScreen(moveFocus = false) {
   const showingHistory = location.hash === historyHash;
+  document.documentElement.toggleAttribute("data-history", showingHistory);
   calculator.hidden = showingHistory;
   historyScreen.hidden = !showingHistory;
   if (showingHistory) renderHistory();
@@ -344,24 +378,29 @@ function refreshPrivacyClock() {
   privacyClockTimer = window.setTimeout(refreshPrivacyClock, 60000 - now.getTime() % 60000);
 }
 
+function showPrivacyClock(centered = false) {
+  privacyClock.toggleAttribute("data-centered", centered);
+  privacyClock.hidden = false;
+  refreshPrivacyClock();
+}
+
 function hideForPrivacy() {
   if (!privacyScreen.hidden) return;
-  focusBeforePrivacy = resetDialog.open ? reset : document.activeElement;
+  focusBeforePrivacy = resetDialog.open ? backLink : document.activeElement;
   if (resetDialog.open) resetDialog.close();
   app.inert = true;
   document.documentElement.setAttribute("data-private", "");
   themeColor.content = "#000000";
   resetPrivacyPad();
-  privacyClock.hidden = false;
   privacyScreen.hidden = false;
-  refreshPrivacyClock();
+  showPrivacyClock();
   privacyActivate.focus({ preventScroll: true });
   persistPrivacyLock(true);
 }
 
 function schedulePrivacy() {
   window.clearTimeout(privacyTimer);
-  if (!privacyScreen.hidden && privacyPad.hidden) return;
+  if (faceSetupPending || faceRequest || (!privacyScreen.hidden && privacyPad.hidden)) return;
 
   const onIdle = privacyScreen.hidden ? hideForPrivacy : hideIdlePrivacyPad;
   const elapsed = Math.max(0, Date.now() - lastActivity);
@@ -396,6 +435,9 @@ function showPrivacyPad() {
 }
 
 function resetPrivacyPad() {
+  faceRequest?.abort();
+  faceRequest = null;
+  faceUnlock.disabled = false;
   window.clearTimeout(privacyTimer);
   privacyEntry = "";
   privacyPad.hidden = true;
@@ -404,8 +446,7 @@ function resetPrivacyPad() {
 
 function hideIdlePrivacyPad() {
   resetPrivacyPad();
-  privacyClock.hidden = false;
-  refreshPrivacyClock();
+  showPrivacyClock();
   privacyActivate.focus({ preventScroll: true });
 }
 
@@ -417,17 +458,106 @@ function enterPrivacyDigit(digit) {
     return;
   }
 
-  const matches = privacyEntry === privacyPin;
-  resetPrivacyPad();
-  if (!matches) {
+  if (privacyEntry === privacyPin) {
+    unlockPrivacyScreen();
+  } else {
+    resetPrivacyPad();
+    showPrivacyClock(true);
     privacyActivate.focus({ preventScroll: true });
-    return;
   }
+}
+
+function unlockPrivacyScreen() {
+  resetPrivacyPad();
   persistPrivacyLock(false);
   showApp();
 }
 
-privacyActivate.addEventListener("click", showPrivacyPad);
+function restoreFaceCredential() {
+  if (!faceAuth) return;
+
+  faceRequest?.abort();
+  faceCredential = null;
+  try {
+    const saved = JSON.parse(localStorage.getItem(faceStorageKey));
+    const isBase64url = (value) => typeof value === "string" && /^[\w-]+$/.test(value);
+    if (isBase64url(saved?.id) && isBase64url(saved.publicKey)) faceCredential = saved;
+  } catch {
+    // The PIN remains available when the device credential cannot be read.
+  }
+  faceSettings.hidden = false;
+  faceManage.textContent = faceCredential ? "Desativar Face ID" : "Ativar Face ID";
+  faceUnlock.hidden = !faceCredential;
+  privacyActivate.setAttribute("aria-label", faceCredential ? "Desbloquear Soma" : "Digitar código");
+}
+
+async function prepareFaceId() {
+  if (!window.isSecureContext || !/\biPhone\b/.test(navigator.userAgent) || !window.PublicKeyCredential) return;
+
+  try {
+    const auth = await import("./face-id.js");
+    if (!(await auth.isAvailable())) return;
+    faceAuth = auth;
+    restoreFaceCredential();
+  } catch {
+    // The PIN remains available on unsupported browsers.
+  }
+}
+
+faceManage.addEventListener("click", async () => {
+  if (!faceAuth || faceSetupPending || !privacyScreen.hidden) return;
+
+  faceMessage.hidden = true;
+  faceSetupPending = true;
+  faceManage.disabled = true;
+  window.clearTimeout(privacyTimer);
+  try {
+    if (faceCredential) {
+      localStorage.removeItem(faceStorageKey);
+    } else {
+      const credential = await faceAuth.register();
+      if (!privacyScreen.hidden) return;
+      localStorage.setItem(faceStorageKey, JSON.stringify(credential));
+    }
+    restoreFaceCredential();
+  } catch (error) {
+    if (error?.name !== "NotAllowedError" && error?.name !== "AbortError") {
+      showMessage(faceMessage, "Não foi possível alterar o Face ID.", true);
+      faceMessage.hidden = false;
+    }
+  } finally {
+    faceSetupPending = false;
+    faceManage.disabled = false;
+    if (privacyScreen.hidden) recordActivity();
+  }
+});
+
+async function unlockWithFaceId() {
+  if (!faceCredential || faceRequest || privacyScreen.hidden || privacyPad.hidden) return;
+
+  const request = new AbortController();
+  faceRequest = request;
+  faceUnlock.disabled = true;
+  window.clearTimeout(privacyTimer);
+  try {
+    const verified = await faceAuth.verify(faceCredential, request.signal);
+    if (verified && faceRequest === request && !request.signal.aborted) unlockPrivacyScreen();
+  } catch {
+    // Keep the keypad available if iOS cancels or rejects the verification.
+  } finally {
+    if (faceRequest === request) {
+      faceUnlock.disabled = false;
+      faceRequest = null;
+      recordActivity();
+    }
+  }
+}
+
+privacyActivate.addEventListener("click", () => {
+  showPrivacyPad();
+  void unlockWithFaceId();
+});
+faceUnlock.addEventListener("click", unlockWithFaceId);
 privacyPad.addEventListener("click", (event) => {
   const key = event.target.closest("[data-pin-digit]");
   if (key) enterPrivacyDigit(key.dataset.pinDigit);
@@ -464,7 +594,16 @@ document.querySelector("#keypad").addEventListener("click", (event) => {
   if (key.dataset.action === "add") void addDraft();
 });
 
+window.addEventListener("gesturestart", (event) => event.preventDefault(), { passive: false });
+window.addEventListener("wheel", (event) => {
+  if (event.ctrlKey || event.metaKey) event.preventDefault();
+}, { passive: false });
+
 document.addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && ["+", "=", "-", "0"].includes(event.key)) {
+    event.preventDefault();
+    return;
+  }
   if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
 
   const key = event.key;
@@ -511,23 +650,51 @@ window.addEventListener("hashchange", () => renderScreen(true));
 window.addEventListener("storage", (event) => {
   if (event.key === storageKey || event.key === null) restoreEntries();
   if (event.key === privacyLockKey && event.newValue === "locked") hideForPrivacy();
+  if (event.key === faceStorageKey || event.key === null) restoreFaceCredential();
 });
 
-reset.addEventListener("click", () => resetDialog.showModal());
-document.querySelector("#confirm-reset").addEventListener("click", async () => {
+function openRemovalDialog(entry) {
+  if (saving || resetDialog.open) return;
+
+  entryToDelete = entry?.id ?? null;
+  removalTitle.textContent = entry ? "Apagar " + formatCents(BigInt(entry.cents)) + "?" : "Zerar total?";
+  removalDescription.hidden = Boolean(entry);
+  if (entry) resetDialog.removeAttribute("aria-describedby");
+  else resetDialog.setAttribute("aria-describedby", removalDescription.id);
+  confirmRemoval.textContent = entry ? "Apagar" : "Zerar total";
+  resetDialog.showModal();
+}
+
+reset.addEventListener("click", () => openRemovalDialog());
+entriesList.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-remove-entry]");
+  if (!button) return;
+  const entry = entries.find((item) => item.id === button.dataset.removeEntry);
+  if (entry) openRemovalDialog(entry);
+});
+
+confirmRemoval.addEventListener("click", async () => {
   if (saving) return;
+  const targetId = entryToDelete;
+  let message = targetId ? "" : "Total zerado.";
   saving = true;
   try {
-    await updateStorage(() => []);
+    await updateStorage((current) => {
+      if (targetId === null) return [];
+      const index = current.findIndex((entry) => entry.id === targetId);
+      if (index === -1) return current;
+      message = "Valor apagado.";
+      return current.filter((_, position) => position !== index);
+    });
     resetDialog.close();
     renderHistory();
     backLink.focus({ preventScroll: true });
     resetAddButton();
     showLastEntry();
-    showMessage(historyMessage, "Total zerado.");
+    showMessage(historyMessage, message);
   } catch {
     resetDialog.close();
-    showMessage(historyMessage, "Não foi possível zerar. Tente novamente.", true);
+    showMessage(historyMessage, targetId ? "Não foi possível apagar. Tente novamente." : "Não foi possível zerar. Tente novamente.", true);
   } finally {
     saving = false;
   }
@@ -544,6 +711,7 @@ if (startsLocked) {
 renderScreen();
 if (!startsLocked) showApp();
 scheduleDayBoundary();
+void prepareFaceId();
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch((error) => {

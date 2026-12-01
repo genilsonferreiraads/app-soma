@@ -2,7 +2,11 @@
 
 PWA em tema escuro para somar valores e consultar o histórico no próprio navegador. Digite no teclado e toque em **OK**. Use o ícone no canto superior para ver o total, os valores do mais recente ao mais antigo e a opção **Zerar total**.
 
-A tela escurece por completo depois de 5 segundos sem interação. Toque na tela preta para abrir o teclado numérico do app e digite o código para retomar. Se o app recarregar enquanto a tela estiver preta, o código continua sendo exigido.
+Use a lixeira ao lado de um lançamento para apagar só aquele valor, após confirmar.
+
+A tela entra em modo de privacidade após 5 segundos sem interação. Toque na tela preta para abrir o teclado numérico do app e digite o código para retomar. Se o app recarregar enquanto a tela estiver preta, o código continua sendo exigido.
+
+No iPhone, na versão HTTPS do Soma, abra o histórico e toque em **Ativar Face ID** para cadastrar a chave de acesso. Depois, um toque na tela preta solicita a verificação do iPhone, com o código do app como opção.
 
 O total e os lançamentos são zerados na virada do dia, pelo horário do aparelho. A tela inicial mostra **Zerado** quando ainda não há valores no dia.
 

@@ -14,7 +14,7 @@ Abra [a prévia local](http://127.0.0.1:4173/).
 
 Importe o repositório do GitHub. O `netlify.toml` aponta para a pasta `dist`, que contém o app pronto. Deixe o comando de build em branco.
 
-Abra o endereço HTTPS no celular e use a opção de instalar o app ou adicioná-lo à tela inicial pelo navegador. Depois que o app termina de carregar na primeira visita, pode ser usado offline.
+Abra o endereço HTTPS no celular e use a opção de instalar o app ou adicioná-lo à tela inicial pelo navegador. Depois da primeira visita, o app abre direto do cache e pode ser usado offline. O valor em digitação é restaurado se a página recarregar na mesma sessão.
 
 No iPhone, adicione pelo Safari à tela inicial e abra pelo ícone do Soma. O fundo escuro acompanha a área da barra de status no modo instalado, com os controles dentro da área segura.
 

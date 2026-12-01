@@ -42,13 +42,12 @@
           <button type="button" data-digit="," aria-label="Vírgula decimal">,</button>
           <button type="button" data-digit="0">0</button>
           <button type="button" data-action="backspace" aria-label="Apagar último dígito">
-            <span class="delete-icon" aria-hidden="true">×</span>
+            <span class="delete-icon" aria-hidden="true"><span class="delete-mark"></span></span>
           </button>
           <button type="button" class="confirm-key" data-action="add" aria-label="OK, somar valor">
             <span id="add-label">OK</span>
           </button>
         </div>
-        <p class="sr-only" id="save-status" role="status"></p>
       </section>
 
       <section id="history" aria-labelledby="history-title" hidden>
@@ -57,6 +56,7 @@
           <a class="icon-link back-link" href="#" aria-label="Voltar ao teclado" title="Voltar ao teclado">
             <span class="back-icon" aria-hidden="true"></span>
           </a>
+          <button type="button" id="reset" class="reset" hidden>Zerar total</button>
         </header>
 
         <div class="display total-display">
@@ -67,7 +67,6 @@
 
         <p id="empty" class="empty">Nenhum valor somado ainda.</p>
         <ol id="entries" class="entries" aria-label="Valores adicionados"></ol>
-        <button type="button" id="reset" class="reset" hidden>Zerar total</button>
       </section>
     </main>
 

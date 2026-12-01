@@ -46,6 +46,7 @@ a { color: inherit; text-decoration: none; }
 .app section { display: flex; flex-direction: column; min-width: 0; }
 .topbar { display: flex; flex: none; min-height: 2.75rem; }
 #calculator .topbar { justify-content: flex-end; }
+#history .topbar { align-items: center; justify-content: space-between; }
 
 .icon-link {
   display: grid;
@@ -143,6 +144,7 @@ a { color: inherit; text-decoration: none; }
 }
 
 .feedback[data-error] { color: var(--danger); }
+.feedback[data-last-entry] { color: var(--muted); }
 
 .keypad {
   display: grid;
@@ -168,30 +170,41 @@ a { color: inherit; text-decoration: none; }
 
 .delete-icon {
   position: relative;
-  display: grid;
-  place-items: center;
-  width: 1.35rem;
-  height: 1.15rem;
-  margin-left: .38rem;
-  border: 2px solid currentColor;
-  border-left: 0;
-  border-radius: 0 .25rem .25rem 0;
-  font-size: 1.12rem;
-  line-height: .9;
+  width: 1.95rem;
+  height: 1.4rem;
 }
 
 .delete-icon::before {
   content: "";
   position: absolute;
-  left: -.42rem;
-  top: .051rem;
-  width: .86rem;
-  height: .86rem;
-  border-bottom: 2px solid currentColor;
-  border-left: 2px solid currentColor;
-  border-bottom-left-radius: .13rem;
-  transform: rotate(45deg);
+  inset: 0;
+  background: currentColor;
+  clip-path: polygon(evenodd,
+    0 50%, 29% 6%, 34% 0, 89% 0, 96% 5%, 100% 16%,
+    100% 84%, 96% 95%, 89% 100%, 34% 100%, 29% 94%, 0 50%,
+    9% 50%, 37% 10%, 88% 10%, 93% 17%, 93% 83%,
+    88% 90%, 37% 90%, 9% 50%);
 }
+
+.delete-mark {
+  position: absolute;
+  top: 50%;
+  left: 62%;
+}
+
+.delete-mark::before, .delete-mark::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: .7rem;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.delete-mark::after { transform: translate(-50%, -50%) rotate(-45deg); }
 
 .keypad .confirm-key {
   grid-column: 1 / -1;
@@ -242,14 +255,13 @@ a { color: inherit; text-decoration: none; }
 }
 
 .reset {
-  align-self: center;
   min-height: 2.75rem;
-  margin-top: auto;
-  padding: .5rem 1rem;
+  padding: .5rem .65rem;
   border: 0;
   border-radius: .7rem;
   background: transparent;
   color: var(--muted);
+  font-size: .875rem;
   font-weight: 600;
 }
 

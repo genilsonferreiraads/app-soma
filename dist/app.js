@@ -1,7 +1,9 @@
 const storageKey = "app-soma:valores:v1";
+const draftKey = "app-soma:rascunho";
 const historyHash = "#valores";
 const maxWholeDigits = 12;
 const numberFormat = new Intl.NumberFormat("pt-BR");
+const timeFormat = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const calculator = document.querySelector("#calculator");
 const historyScreen = document.querySelector("#history");
 const amount = document.querySelector("#amount");
@@ -14,24 +16,47 @@ const entryMessage = document.querySelector("#entry-message");
 const historyMessage = document.querySelector("#history-message");
 const addButton = document.querySelector("[data-action=add]");
 const addLabel = document.querySelector("#add-label");
-const saveStatus = document.querySelector("#save-status");
 const historyLink = document.querySelector(".history-link");
 const backLink = document.querySelector(".back-link");
 
-let draft = "";
+let draft = readDraft();
 let entries = [];
+let lastSavedAt = null;
 let saving = false;
 let savedTimer;
 
-function readEntries() {
-  const saved = localStorage.getItem(storageKey);
-  if (saved === null) return [];
+function readDraft() {
+  try {
+    const saved = sessionStorage.getItem(draftKey) ?? "";
+    if (/^\d{1,12}(?:,\d{0,2})?$/.test(saved)) return saved;
+  } catch {
+    // The keypad still works when session storage is unavailable.
+  }
+  return "";
+}
 
-  const values = JSON.parse(saved);
+function persistDraft() {
+  try {
+    if (draft) sessionStorage.setItem(draftKey, draft);
+    else sessionStorage.removeItem(draftKey);
+  } catch {
+    // The current draft remains in memory.
+  }
+}
+
+function readStorage() {
+  const saved = localStorage.getItem(storageKey);
+  if (saved === null) return { entries: [], lastSavedAt: null };
+
+  const data = JSON.parse(saved);
+  const values = Array.isArray(data) ? data : data?.entries;
   if (!Array.isArray(values) || !values.every((value) => typeof value === "string" && /^\d{1,14}$/.test(value))) {
     throw new Error("Formato de valores inválido.");
   }
-  return values;
+
+  const time = data.lastSavedAt;
+  const validTime = typeof time === "number" && !Number.isNaN(new Date(time).getTime());
+  return { entries: values, lastSavedAt: validTime ? time : null };
 }
 
 function formatCents(cents) {
@@ -50,8 +75,9 @@ function showAmount(element, value) {
 }
 
 function showMessage(element, message, isError = false) {
-  element.textContent = message;
+  if (element.textContent !== message) element.textContent = message;
   element.toggleAttribute("data-error", isError);
+  element.removeAttribute("data-last-entry");
 }
 
 function renderDraft() {
@@ -61,6 +87,8 @@ function renderDraft() {
 }
 
 function renderHistory() {
+  if (historyScreen.hidden) return;
+
   let sum = 0n;
   const items = document.createDocumentFragment();
   for (const entry of entries) {
@@ -78,8 +106,11 @@ function renderHistory() {
 
 function restoreEntries() {
   try {
-    entries = readEntries();
+    ({ entries, lastSavedAt } = readStorage());
     renderHistory();
+    showMessage(historyMessage, "");
+    resetAddButton();
+    showLastEntry();
   } catch {
     const message = "Não foi possível carregar os valores salvos.";
     showMessage(entryMessage, message, true);
@@ -93,11 +124,26 @@ function resetAddButton() {
   addLabel.textContent = "OK";
 }
 
+function showLastEntry() {
+  const last = entries.at(-1);
+  if (last === undefined) {
+    showMessage(entryMessage, "");
+    return;
+  }
+
+  const time = lastSavedAt === null ? "" : " · " + timeFormat.format(lastSavedAt);
+  showMessage(entryMessage, formatCents(BigInt(last)) + " último valor" + time);
+  entryMessage.setAttribute("data-last-entry", "");
+}
+
 function confirmSave(cents) {
   addButton.dataset.saved = "";
   addLabel.textContent = "Salvo";
-  saveStatus.textContent = `${formatCents(cents)} adicionado`;
-  savedTimer = window.setTimeout(resetAddButton, 1500);
+  showMessage(entryMessage, `${formatCents(cents)} adicionado`);
+  savedTimer = window.setTimeout(() => {
+    resetAddButton();
+    if (!entryMessage.hasAttribute("data-error")) showLastEntry();
+  }, 1500);
 }
 
 function typeDigit(digit) {
@@ -115,23 +161,24 @@ function typeDigit(digit) {
     draft = whole === "0" ? digit : draft + digit;
   }
   resetAddButton();
-  saveStatus.textContent = "";
-  showMessage(entryMessage, "");
+  showLastEntry();
+  persistDraft();
   renderDraft();
 }
 
 function backspace() {
   if (saving || !draft) return;
   draft = draft.slice(0, -1);
-  showMessage(entryMessage, "");
+  showLastEntry();
+  persistDraft();
   renderDraft();
 }
 
 function updateStorage(change) {
   const write = () => {
-    const nextEntries = change(readEntries());
-    localStorage.setItem(storageKey, JSON.stringify(nextEntries));
-    entries = nextEntries;
+    const next = change(readStorage());
+    localStorage.setItem(storageKey, JSON.stringify(next));
+    ({ entries, lastSavedAt } = next);
   };
 
   if (navigator.locks) return navigator.locks.request(storageKey, write);
@@ -146,12 +193,15 @@ async function addDraft() {
   saving = true;
 
   try {
-    await updateStorage((current) => [...current, cents.toString()]);
+    await updateStorage((current) => ({
+      entries: [...current.entries, cents.toString()],
+      lastSavedAt: Date.now(),
+    }));
     draft = "";
+    persistDraft();
     renderDraft();
     renderHistory();
     showMessage(historyMessage, "");
-    showMessage(entryMessage, "");
     confirmSave(cents);
   } catch {
     showMessage(entryMessage, "Não foi possível salvar. Tente novamente.", true);
@@ -164,6 +214,7 @@ function renderScreen(moveFocus = false) {
   const showingHistory = location.hash === historyHash;
   calculator.hidden = showingHistory;
   historyScreen.hidden = !showingHistory;
+  if (showingHistory) renderHistory();
 
   if (moveFocus) {
     if (!showingHistory && resetDialog.open) resetDialog.close();
@@ -224,12 +275,11 @@ document.querySelector("#confirm-reset").addEventListener("click", async () => {
   if (saving) return;
   saving = true;
   try {
-    await updateStorage(() => []);
+    await updateStorage(() => ({ entries: [], lastSavedAt: null }));
     resetDialog.close();
     renderHistory();
     backLink.focus({ preventScroll: true });
     resetAddButton();
-    saveStatus.textContent = "";
     showMessage(entryMessage, "");
     showMessage(historyMessage, "Total zerado.");
   } catch {
@@ -240,6 +290,7 @@ document.querySelector("#confirm-reset").addEventListener("click", async () => {
   }
 });
 
+renderDraft();
 restoreEntries();
 renderScreen();
 

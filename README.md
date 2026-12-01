@@ -4,6 +4,8 @@ PWA em tema escuro para somar valores e consultar o histórico no próprio naveg
 
 A tela escurece por completo depois de 5 segundos sem interação. Toque na tela preta para abrir o teclado numérico do app e digite o código para retomar. Se o app recarregar enquanto a tela estiver preta, o código continua sendo exigido.
 
+O total e os lançamentos são zerados na virada do dia, pelo horário do aparelho. A tela inicial mostra **Zerado** quando ainda não há valores no dia.
+
 ## Rodar no computador
 
 ```sh

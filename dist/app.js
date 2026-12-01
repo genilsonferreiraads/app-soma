@@ -31,6 +31,8 @@ const backLink = document.querySelector(".back-link");
 
 let draft = readDraft();
 let entries = [];
+let storageDay = localDay(new Date());
+let dayTimer;
 let saving = false;
 let savedTimer;
 let privacyTimer;
@@ -58,15 +60,27 @@ function persistDraft() {
   }
 }
 
-function readStorage() {
+function localDay(date) {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return [date.getFullYear(), month, day].join("-");
+}
+
+function readStorage(now = new Date()) {
+  const day = localDay(now);
   const saved = localStorage.getItem(storageKey);
-  if (saved === null) return [];
+  if (saved === null) return { day, entries: [], needsWrite: false };
 
   const data = JSON.parse(saved);
   const values = Array.isArray(data) ? data : data?.entries;
   if (!Array.isArray(values)) throw new Error("Formato de valores inválido.");
 
-  return values.map((value, index) => {
+  const savedDay = data.day;
+  if (typeof savedDay === "string" && savedDay !== day) {
+    return { day, entries: [], needsWrite: true };
+  }
+
+  const restored = values.map((value, index) => {
     const previousTime = index === values.length - 1 ? data.lastSavedAt : null;
     const entry = typeof value === "string" ? { cents: value, savedAt: previousTime } : value;
     if (typeof entry?.cents !== "string" || !/^\d{1,14}$/.test(entry.cents)) {
@@ -77,6 +91,16 @@ function readStorage() {
     const validTime = typeof savedAt === "number" && !Number.isNaN(new Date(savedAt).getTime());
     return { cents, savedAt: validTime ? savedAt : null };
   });
+
+  if (savedDay === day) return { day, entries: restored, needsWrite: false };
+
+  const latestDated = restored.findLast((entry) => entry.savedAt !== null);
+  const undatedDay = latestDated ? localDay(new Date(latestDated.savedAt)) : day;
+  const todayEntries = restored.filter((entry) => {
+    const entryDay = entry.savedAt === null ? undatedDay : localDay(new Date(entry.savedAt));
+    return entryDay === day;
+  });
+  return { day, entries: todayEntries, needsWrite: true };
 }
 
 function formatCents(cents) {
@@ -97,7 +121,7 @@ function showAmount(element, value) {
 function showMessage(element, message, isError = false) {
   if (element.textContent !== message) element.textContent = message;
   element.toggleAttribute("data-error", isError);
-  element.removeAttribute("data-last-entry");
+  element.removeAttribute("data-muted");
 }
 
 function renderDraft() {
@@ -134,18 +158,39 @@ function renderHistory() {
   reset.hidden = entries.length === 0;
 }
 
+function reportStorageError() {
+  const message = "Não foi possível carregar os valores salvos.";
+  showMessage(entryMessage, message, true);
+  showMessage(historyMessage, message, true);
+}
+
 function restoreEntries() {
   try {
-    entries = readStorage();
+    const snapshot = readStorage();
+    storageDay = snapshot.day;
+    entries = snapshot.entries;
     renderHistory();
     showMessage(historyMessage, "");
     resetAddButton();
     showLastEntry();
+    if (snapshot.needsWrite) {
+      Promise.resolve(persistCurrentDay()).catch(reportStorageError);
+    }
   } catch {
-    const message = "Não foi possível carregar os valores salvos.";
-    showMessage(entryMessage, message, true);
-    showMessage(historyMessage, message, true);
+    reportStorageError();
   }
+}
+
+function scheduleDayBoundary() {
+  window.clearTimeout(dayTimer);
+  const now = new Date();
+  if (localDay(now) !== storageDay) {
+    if (resetDialog.open) resetDialog.close();
+    restoreEntries();
+  }
+
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  dayTimer = window.setTimeout(scheduleDayBoundary, midnight - now);
 }
 
 function resetAddButton() {
@@ -157,13 +202,14 @@ function resetAddButton() {
 function showLastEntry() {
   const last = entries.at(-1);
   if (last === undefined) {
-    showMessage(entryMessage, "");
+    showMessage(entryMessage, draft ? "" : "Zerado");
+    entryMessage.toggleAttribute("data-muted", !draft);
     return;
   }
 
   const time = last.savedAt === null ? "" : " · " + timeFormat.format(last.savedAt);
   showMessage(entryMessage, formatCents(BigInt(last.cents)) + " último valor" + time);
-  entryMessage.setAttribute("data-last-entry", "");
+  entryMessage.setAttribute("data-muted", "");
 }
 
 function confirmSave(cents) {
@@ -204,15 +250,31 @@ function backspace() {
   renderDraft();
 }
 
-function updateStorage(change) {
-  const write = () => {
-    const nextEntries = change(readStorage());
-    localStorage.setItem(storageKey, JSON.stringify({ entries: nextEntries }));
-    entries = nextEntries;
-  };
+function withStorageLock(operation) {
+  if (navigator.locks) return navigator.locks.request(storageKey, operation);
+  return operation();
+}
 
-  if (navigator.locks) return navigator.locks.request(storageKey, write);
-  return write();
+function saveDailyEntries(day, entriesForDay) {
+  localStorage.setItem(storageKey, JSON.stringify({ day, entries: entriesForDay }));
+}
+
+function persistCurrentDay() {
+  return withStorageLock(() => {
+    const snapshot = readStorage();
+    if (snapshot.needsWrite) saveDailyEntries(snapshot.day, snapshot.entries);
+  });
+}
+
+function updateStorage(change) {
+  return withStorageLock(() => {
+    const savedAt = Date.now();
+    const snapshot = readStorage(new Date(savedAt));
+    const nextEntries = change(snapshot.entries, savedAt);
+    saveDailyEntries(snapshot.day, nextEntries);
+    storageDay = snapshot.day;
+    entries = nextEntries;
+  });
 }
 
 async function addDraft() {
@@ -220,10 +282,15 @@ async function addDraft() {
 
   const [whole, fraction = ""] = draft.split(",");
   const cents = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
+  if (cents <= 0n) {
+    showMessage(entryMessage, "não aceito", true);
+    return;
+  }
+
   saving = true;
 
   try {
-    await updateStorage((current) => [...current, { cents: cents.toString(), savedAt: Date.now() }]);
+    await updateStorage((current, savedAt) => [...current, { cents: cents.toString(), savedAt }]);
     draft = "";
     persistDraft();
     renderDraft();
@@ -279,7 +346,6 @@ function refreshPrivacyClock() {
 
 function hideForPrivacy() {
   if (!privacyScreen.hidden) return;
-  window.clearTimeout(privacyTimer);
   focusBeforePrivacy = resetDialog.open ? reset : document.activeElement;
   if (resetDialog.open) resetDialog.close();
   app.inert = true;
@@ -295,15 +361,15 @@ function hideForPrivacy() {
 
 function schedulePrivacy() {
   window.clearTimeout(privacyTimer);
-  if (!privacyScreen.hidden) return;
+  if (!privacyScreen.hidden && privacyPad.hidden) return;
 
+  const onIdle = privacyScreen.hidden ? hideForPrivacy : hideIdlePrivacyPad;
   const elapsed = Math.max(0, Date.now() - lastActivity);
-  if (elapsed >= privacyDelay) hideForPrivacy();
-  else privacyTimer = window.setTimeout(hideForPrivacy, privacyDelay - elapsed);
+  if (elapsed >= privacyDelay) onIdle();
+  else privacyTimer = window.setTimeout(onIdle, privacyDelay - elapsed);
 }
 
 function recordActivity() {
-  if (!privacyScreen.hidden) return;
   lastActivity = Date.now();
   schedulePrivacy();
 }
@@ -326,18 +392,30 @@ function showPrivacyPad() {
   window.clearTimeout(privacyClockTimer);
   privacyPad.hidden = false;
   privacyPad.focus({ preventScroll: true });
+  recordActivity();
 }
 
 function resetPrivacyPad() {
+  window.clearTimeout(privacyTimer);
   privacyEntry = "";
   privacyPad.hidden = true;
   privacyActivate.hidden = false;
 }
 
+function hideIdlePrivacyPad() {
+  resetPrivacyPad();
+  privacyClock.hidden = false;
+  refreshPrivacyClock();
+  privacyActivate.focus({ preventScroll: true });
+}
+
 function enterPrivacyDigit(digit) {
   showPrivacyPad();
   privacyEntry += digit;
-  if (privacyEntry.length < privacyPin.length) return;
+  if (privacyEntry.length < privacyPin.length) {
+    recordActivity();
+    return;
+  }
 
   const matches = privacyEntry === privacyPin;
   resetPrivacyPad();
@@ -356,18 +434,25 @@ privacyPad.addEventListener("click", (event) => {
 });
 
 function resumePrivacy() {
-  if (!privacyScreen.hidden) refreshPrivacyClock();
-  else if (isPrivacyLocked()) hideForPrivacy();
+  if (!privacyScreen.hidden && privacyPad.hidden) refreshPrivacyClock();
+  else if (privacyScreen.hidden && isPrivacyLocked()) hideForPrivacy();
   else schedulePrivacy();
 }
 
 for (const event of ["pointerdown", "keydown", "click", "wheel", "scroll"]) {
-  window.addEventListener(event, recordActivity, { capture: true, passive: true });
+  window.addEventListener(event, () => {
+    if (privacyScreen.hidden) recordActivity();
+  }, { capture: true, passive: true });
 }
 
-window.addEventListener("pageshow", resumePrivacy);
+function resumeApp() {
+  resumePrivacy();
+  scheduleDayBoundary();
+}
+
+window.addEventListener("pageshow", resumeApp);
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") resumePrivacy();
+  if (document.visibilityState === "visible") resumeApp();
   else window.clearTimeout(privacyClockTimer);
 });
 
@@ -438,7 +523,7 @@ document.querySelector("#confirm-reset").addEventListener("click", async () => {
     renderHistory();
     backLink.focus({ preventScroll: true });
     resetAddButton();
-    showMessage(entryMessage, "");
+    showLastEntry();
     showMessage(historyMessage, "Total zerado.");
   } catch {
     resetDialog.close();
@@ -449,10 +534,16 @@ document.querySelector("#confirm-reset").addEventListener("click", async () => {
 });
 
 renderDraft();
-restoreEntries();
+const startsLocked = isPrivacyLocked();
+if (startsLocked) {
+  hideForPrivacy();
+  window.requestAnimationFrame(() => window.setTimeout(restoreEntries, 0));
+} else {
+  restoreEntries();
+}
 renderScreen();
-if (isPrivacyLocked()) hideForPrivacy();
-else showApp();
+if (!startsLocked) showApp();
+scheduleDayBoundary();
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch((error) => {

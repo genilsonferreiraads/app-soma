@@ -211,7 +211,7 @@ a { color: inherit; text-decoration: none; }
 }
 
 .feedback[data-error] { color: var(--danger); }
-.feedback[data-last-entry] { color: var(--muted); }
+.feedback[data-muted] { color: var(--muted); }
 
 .keypad {
   display: grid;

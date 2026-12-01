@@ -2,6 +2,8 @@
 
 PWA em tema escuro para somar valores e consultar o histórico no próprio navegador. Digite no teclado e toque em **OK**. Use o ícone no canto superior para ver o total, os valores do mais recente ao mais antigo e a opção **Zerar total**.
 
+A tela escurece por completo depois de 5 segundos sem interação. Toque na tela preta e digite o código de quatro dígitos para retomar. Se o app recarregar enquanto a tela estiver preta, o código continua sendo exigido.
+
 ## Rodar no computador
 
 ```sh

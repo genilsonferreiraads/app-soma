@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-private>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -14,7 +14,7 @@
     <script type="module" src="./app.js"></script>
   </head>
   <body>
-    <main class="app">
+    <main class="app" inert>
       <section id="calculator" aria-label="Somar valores">
         <header class="topbar">
           <h1 class="sr-only">Soma</h1>
@@ -69,6 +69,12 @@
         <ol id="entries" class="entries" aria-label="Valores adicionados"></ol>
       </section>
     </main>
+
+    <div id="privacy-screen" class="privacy-screen" hidden>
+      <button type="button" id="privacy-activate" class="privacy-activate" aria-label="Digitar código"></button>
+      <input id="privacy-code" class="privacy-code" type="password" inputmode="numeric" autocomplete="off"
+        maxlength="4" aria-label="Código de quatro dígitos" hidden>
+    </div>
 
     <dialog id="reset-dialog" aria-labelledby="reset-title" aria-describedby="reset-description">
       <h2 id="reset-title">Zerar total?</h2>

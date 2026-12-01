@@ -2,8 +2,17 @@ const storageKey = "app-soma:valores:v1";
 const draftKey = "app-soma:rascunho";
 const historyHash = "#valores";
 const maxWholeDigits = 12;
+const privacyDelay = 5000;
+const privacyLockKey = "app-soma:privacidade";
+const privacyPin = "2258";
 const numberFormat = new Intl.NumberFormat("pt-BR");
 const timeFormat = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const app = document.querySelector(".app");
+const privacyScreen = document.querySelector("#privacy-screen");
+const privacyActivate = document.querySelector("#privacy-activate");
+const privacyCode = document.querySelector("#privacy-code");
+const themeColor = document.querySelector('meta[name="theme-color"]');
+const defaultThemeColor = themeColor.content;
 const calculator = document.querySelector("#calculator");
 const historyScreen = document.querySelector("#history");
 const amount = document.querySelector("#amount");
@@ -21,9 +30,11 @@ const backLink = document.querySelector(".back-link");
 
 let draft = readDraft();
 let entries = [];
-let lastSavedAt = null;
 let saving = false;
 let savedTimer;
+let privacyTimer;
+let lastActivity = Date.now();
+let focusBeforePrivacy;
 
 function readDraft() {
   try {
@@ -46,17 +57,23 @@ function persistDraft() {
 
 function readStorage() {
   const saved = localStorage.getItem(storageKey);
-  if (saved === null) return { entries: [], lastSavedAt: null };
+  if (saved === null) return [];
 
   const data = JSON.parse(saved);
   const values = Array.isArray(data) ? data : data?.entries;
-  if (!Array.isArray(values) || !values.every((value) => typeof value === "string" && /^\d{1,14}$/.test(value))) {
-    throw new Error("Formato de valores inválido.");
-  }
+  if (!Array.isArray(values)) throw new Error("Formato de valores inválido.");
 
-  const time = data.lastSavedAt;
-  const validTime = typeof time === "number" && !Number.isNaN(new Date(time).getTime());
-  return { entries: values, lastSavedAt: validTime ? time : null };
+  return values.map((value, index) => {
+    const previousTime = index === values.length - 1 ? data.lastSavedAt : null;
+    const entry = typeof value === "string" ? { cents: value, savedAt: previousTime } : value;
+    if (typeof entry?.cents !== "string" || !/^\d{1,14}$/.test(entry.cents)) {
+      throw new Error("Formato de valores inválido.");
+    }
+
+    const { cents, savedAt } = entry;
+    const validTime = typeof savedAt === "number" && !Number.isNaN(new Date(savedAt).getTime());
+    return { cents, savedAt: validTime ? savedAt : null };
+  });
 }
 
 function formatCents(cents) {
@@ -92,10 +109,20 @@ function renderHistory() {
   let sum = 0n;
   const items = document.createDocumentFragment();
   for (const entry of entries) {
-    const cents = BigInt(entry);
+    const cents = BigInt(entry.cents);
     sum += cents;
     const item = document.createElement("li");
-    item.textContent = formatCents(cents);
+    if (entry.savedAt !== null) {
+      const time = document.createElement("time");
+      time.dateTime = new Date(entry.savedAt).toISOString();
+      time.textContent = timeFormat.format(entry.savedAt);
+      item.append(time);
+    }
+
+    const value = document.createElement("span");
+    value.className = "entry-value";
+    value.textContent = formatCents(cents);
+    item.append(value);
     items.prepend(item);
   }
   entriesList.replaceChildren(items);
@@ -106,7 +133,7 @@ function renderHistory() {
 
 function restoreEntries() {
   try {
-    ({ entries, lastSavedAt } = readStorage());
+    entries = readStorage();
     renderHistory();
     showMessage(historyMessage, "");
     resetAddButton();
@@ -131,8 +158,8 @@ function showLastEntry() {
     return;
   }
 
-  const time = lastSavedAt === null ? "" : " · " + timeFormat.format(lastSavedAt);
-  showMessage(entryMessage, formatCents(BigInt(last)) + " último valor" + time);
+  const time = last.savedAt === null ? "" : " · " + timeFormat.format(last.savedAt);
+  showMessage(entryMessage, formatCents(BigInt(last.cents)) + " último valor" + time);
   entryMessage.setAttribute("data-last-entry", "");
 }
 
@@ -176,9 +203,9 @@ function backspace() {
 
 function updateStorage(change) {
   const write = () => {
-    const next = change(readStorage());
-    localStorage.setItem(storageKey, JSON.stringify(next));
-    ({ entries, lastSavedAt } = next);
+    const nextEntries = change(readStorage());
+    localStorage.setItem(storageKey, JSON.stringify({ entries: nextEntries }));
+    entries = nextEntries;
   };
 
   if (navigator.locks) return navigator.locks.request(storageKey, write);
@@ -193,10 +220,7 @@ async function addDraft() {
   saving = true;
 
   try {
-    await updateStorage((current) => ({
-      entries: [...current.entries, cents.toString()],
-      lastSavedAt: Date.now(),
-    }));
+    await updateStorage((current) => [...current, { cents: cents.toString(), savedAt: Date.now() }]);
     draft = "";
     persistDraft();
     renderDraft();
@@ -223,6 +247,107 @@ function renderScreen(moveFocus = false) {
   }
 }
 
+function isPrivacyLocked() {
+  try {
+    return localStorage.getItem(privacyLockKey) === "locked";
+  } catch {
+    return false;
+  }
+}
+
+function persistPrivacyLock(locked) {
+  try {
+    if (locked) localStorage.setItem(privacyLockKey, "locked");
+    else localStorage.removeItem(privacyLockKey);
+  } catch {
+    // Privacy still applies in the active page.
+  }
+}
+
+function hideForPrivacy() {
+  if (!privacyScreen.hidden) return;
+  window.clearTimeout(privacyTimer);
+  focusBeforePrivacy = resetDialog.open ? reset : document.activeElement;
+  if (resetDialog.open) resetDialog.close();
+  app.inert = true;
+  document.documentElement.setAttribute("data-private", "");
+  themeColor.content = "#000000";
+  privacyCode.value = "";
+  privacyCode.hidden = true;
+  privacyScreen.hidden = false;
+  privacyActivate.focus({ preventScroll: true });
+  persistPrivacyLock(true);
+}
+
+function schedulePrivacy() {
+  window.clearTimeout(privacyTimer);
+  if (!privacyScreen.hidden) return;
+
+  const elapsed = Math.max(0, Date.now() - lastActivity);
+  if (elapsed >= privacyDelay) hideForPrivacy();
+  else privacyTimer = window.setTimeout(hideForPrivacy, privacyDelay - elapsed);
+}
+
+function recordActivity() {
+  if (!privacyScreen.hidden) return;
+  lastActivity = Date.now();
+  schedulePrivacy();
+}
+
+function showApp() {
+  privacyScreen.hidden = true;
+  app.inert = false;
+  document.documentElement.removeAttribute("data-private");
+  themeColor.content = defaultThemeColor;
+  if (app.contains(focusBeforePrivacy) && !focusBeforePrivacy.closest("[hidden]")) {
+    focusBeforePrivacy.focus({ preventScroll: true });
+  }
+  recordActivity();
+}
+
+function focusPrivacyCode() {
+  privacyCode.hidden = false;
+  privacyCode.focus({ preventScroll: true });
+}
+
+privacyActivate.addEventListener("click", focusPrivacyCode);
+privacyActivate.addEventListener("keydown", (event) => {
+  if (!/^\d$/.test(event.key) || event.ctrlKey || event.altKey || event.metaKey) return;
+  event.preventDefault();
+  focusPrivacyCode();
+  privacyCode.value = event.key;
+});
+
+privacyCode.addEventListener("input", () => {
+  const code = privacyCode.value.replace(/\D/g, "").slice(0, privacyPin.length);
+  privacyCode.value = code;
+  if (code.length !== privacyPin.length) return;
+
+  privacyCode.value = "";
+  privacyCode.blur();
+  privacyCode.hidden = true;
+  if (code !== privacyPin) {
+    privacyActivate.focus({ preventScroll: true });
+    return;
+  }
+  persistPrivacyLock(false);
+  showApp();
+});
+
+function resumePrivacy() {
+  if (isPrivacyLocked()) hideForPrivacy();
+  else schedulePrivacy();
+}
+
+for (const event of ["pointerdown", "keydown", "click", "wheel", "scroll"]) {
+  window.addEventListener(event, recordActivity, { capture: true, passive: true });
+}
+
+window.addEventListener("pageshow", resumePrivacy);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") resumePrivacy();
+});
+
 document.querySelector("#keypad").addEventListener("click", (event) => {
   const key = event.target.closest("button");
   if (!key) return;
@@ -232,7 +357,7 @@ document.querySelector("#keypad").addEventListener("click", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
-  if (calculator.hidden || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+  if (!privacyScreen.hidden || calculator.hidden || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
 
   const key = event.key;
   if (/^[0-9.,]$/.test(key)) {
@@ -268,6 +393,7 @@ backLink.addEventListener("click", (event) => {
 window.addEventListener("hashchange", () => renderScreen(true));
 window.addEventListener("storage", (event) => {
   if (event.key === storageKey || event.key === null) restoreEntries();
+  if (event.key === privacyLockKey && event.newValue === "locked") hideForPrivacy();
 });
 
 reset.addEventListener("click", () => resetDialog.showModal());
@@ -275,7 +401,7 @@ document.querySelector("#confirm-reset").addEventListener("click", async () => {
   if (saving) return;
   saving = true;
   try {
-    await updateStorage(() => ({ entries: [], lastSavedAt: null }));
+    await updateStorage(() => []);
     resetDialog.close();
     renderHistory();
     backLink.focus({ preventScroll: true });
@@ -293,6 +419,8 @@ document.querySelector("#confirm-reset").addEventListener("click", async () => {
 renderDraft();
 restoreEntries();
 renderScreen();
+if (isPrivacyLocked()) hideForPrivacy();
+else showApp();
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch((error) => {

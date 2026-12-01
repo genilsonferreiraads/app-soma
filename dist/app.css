@@ -69,7 +69,6 @@ body { margin: 0; }
   font-variant-numeric: tabular-nums;
 }
 
-.privacy-zero { grid-column: 2; }
 .privacy-keys button:active { background: var(--key); }
 
 button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }

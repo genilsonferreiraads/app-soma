@@ -11,7 +11,6 @@ const app = document.querySelector(".app");
 const privacyScreen = document.querySelector("#privacy-screen");
 const privacyActivate = document.querySelector("#privacy-activate");
 const privacyPad = document.querySelector("#privacy-pad");
-const privacyDots = privacyPad.querySelectorAll(".privacy-dots span");
 const themeColor = document.querySelector('meta[name="theme-color"]');
 const defaultThemeColor = themeColor.content;
 const calculator = document.querySelector("#calculator");
@@ -313,13 +312,8 @@ function showPrivacyPad() {
   privacyPad.focus({ preventScroll: true });
 }
 
-function renderPrivacyDots() {
-  privacyDots.forEach((dot, index) => dot.toggleAttribute("data-filled", index < privacyEntry.length));
-}
-
 function resetPrivacyPad() {
   privacyEntry = "";
-  renderPrivacyDots();
   privacyPad.hidden = true;
   privacyActivate.hidden = false;
 }
@@ -327,10 +321,7 @@ function resetPrivacyPad() {
 function enterPrivacyDigit(digit) {
   showPrivacyPad();
   privacyEntry += digit;
-  if (privacyEntry.length < privacyPin.length) {
-    renderPrivacyDots();
-    return;
-  }
+  if (privacyEntry.length < privacyPin.length) return;
 
   const matches = privacyEntry === privacyPin;
   resetPrivacyPad();
@@ -342,17 +333,10 @@ function enterPrivacyDigit(digit) {
   showApp();
 }
 
-function erasePrivacyDigit() {
-  privacyEntry = privacyEntry.slice(0, -1);
-  renderPrivacyDots();
-}
-
 privacyActivate.addEventListener("click", showPrivacyPad);
 privacyPad.addEventListener("click", (event) => {
-  const key = event.target.closest("button");
-  if (!key) return;
-  if (key.hasAttribute("data-pin-backspace")) erasePrivacyDigit();
-  else enterPrivacyDigit(key.dataset.pinDigit);
+  const key = event.target.closest("[data-pin-digit]");
+  if (key) enterPrivacyDigit(key.dataset.pinDigit);
 });
 
 function resumePrivacy() {
@@ -385,9 +369,6 @@ document.addEventListener("keydown", (event) => {
     if (/^\d$/.test(key)) {
       event.preventDefault();
       enterPrivacyDigit(key);
-    } else if (key === "Backspace" && !privacyPad.hidden) {
-      event.preventDefault();
-      erasePrivacyDigit();
     }
     return;
   }

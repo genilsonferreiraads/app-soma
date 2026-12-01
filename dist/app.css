@@ -50,18 +50,13 @@ body { margin: 0; }
     max(.75rem, env(safe-area-inset-left));
 }
 
-.privacy-panel {
+.privacy-keys {
   display: grid;
   width: min(100%, 17rem);
-  gap: clamp(.8rem, 4svh, 1.8rem);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .25rem;
   margin: auto;
 }
-
-.privacy-dots { display: flex; justify-content: center; gap: .8rem; }
-.privacy-dots span { width: .58rem; height: .58rem; border: 1px solid var(--muted); border-radius: 50%; }
-.privacy-dots [data-filled] { background: var(--muted); }
-
-.privacy-keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; }
 .privacy-keys button {
   display: grid;
   place-items: center;

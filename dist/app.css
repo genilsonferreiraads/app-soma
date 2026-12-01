@@ -8,7 +8,6 @@
   --raised: #313531;
   --line: #383c38;
   --muted: #aeb4af;
-  --accent: #14754d;
   --focus: #7ddaac;
   --danger: #ffb5af;
 }
@@ -272,8 +271,6 @@ a { color: inherit; text-decoration: none; }
   gap: .55rem;
   min-height: clamp(3rem, 8.4svh, 4.4rem);
   margin-top: clamp(.3rem, 1.8svh, .85rem);
-  background: var(--accent);
-  color: white;
   font-size: clamp(1.4rem, 6vw, 1.85rem);
 }
 
@@ -288,7 +285,6 @@ a { color: inherit; text-decoration: none; }
 }
 
 .keypad button:active { background: #3c443d; }
-.keypad .confirm-key:active { background: #0c5939; }
 
 .total-display {
   flex: none;
@@ -355,7 +351,6 @@ dialog p { margin: 0; color: var(--muted); line-height: 1.5; }
 @media (hover: hover) {
   .privacy-keys button:hover { background: var(--key); }
   .icon-link:hover, .reset:hover, .keypad button:hover { background: var(--raised); }
-  .keypad .confirm-key:hover { background: #168056; }
   .dialog-actions button:hover { filter: brightness(1.1); }
 }
 

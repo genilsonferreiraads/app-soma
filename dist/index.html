@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#141514">
+    <meta name="description" content="Some valores rapidamente e consulte seu total salvo neste navegador.">
+    <title>Soma</title>
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" type="image/png" href="./icon-192.png">
+    <link rel="apple-touch-icon" href="./icon-192.png">
+    <link rel="stylesheet" href="./app.css">
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <main class="app">
+      <section id="calculator" aria-label="Somar valores">
+        <header class="topbar">
+          <h1 class="sr-only">Soma</h1>
+          <a class="icon-link history-link" href="#valores" aria-label="Valores somados" title="Valores somados">
+            <span class="history-icon" aria-hidden="true"></span>
+          </a>
+        </header>
+
+        <div class="display">
+          <span class="sr-only" id="value-label">Valor digitado</span>
+          <output class="amount" id="amount" aria-labelledby="value-label">0,00</output>
+          <p class="feedback" id="entry-message" role="status"></p>
+        </div>
+
+        <div class="keypad" id="keypad" role="group" aria-label="Teclado numérico">
+          <button type="button" data-digit="7">7</button>
+          <button type="button" data-digit="8">8</button>
+          <button type="button" data-digit="9">9</button>
+          <button type="button" data-digit="4">4</button>
+          <button type="button" data-digit="5">5</button>
+          <button type="button" data-digit="6">6</button>
+          <button type="button" data-digit="1">1</button>
+          <button type="button" data-digit="2">2</button>
+          <button type="button" data-digit="3">3</button>
+          <button type="button" data-digit="," aria-label="Vírgula decimal">,</button>
+          <button type="button" data-digit="0">0</button>
+          <button type="button" data-action="backspace" aria-label="Apagar último dígito">
+            <span class="delete-icon" aria-hidden="true">×</span>
+          </button>
+          <button type="button" class="confirm-key" data-action="add" aria-label="OK, somar valor">
+            <span id="add-label">OK</span>
+          </button>
+        </div>
+        <p class="sr-only" id="save-status" role="status"></p>
+      </section>
+
+      <section id="history" aria-labelledby="history-title" hidden>
+        <header class="topbar">
+          <h1 class="sr-only" id="history-title">Valores somados</h1>
+          <a class="icon-link back-link" href="#" aria-label="Voltar ao teclado" title="Voltar ao teclado">
+            <span class="back-icon" aria-hidden="true"></span>
+          </a>
+        </header>
+
+        <div class="display total-display">
+          <div class="display-label" id="total-label">Total</div>
+          <output class="amount" id="total" aria-labelledby="total-label">0,00</output>
+          <p class="feedback" id="history-message" role="status"></p>
+        </div>
+
+        <p id="empty" class="empty">Nenhum valor somado ainda.</p>
+        <ol id="entries" class="entries" aria-label="Valores adicionados"></ol>
+        <button type="button" id="reset" class="reset" hidden>Zerar total</button>
+      </section>
+    </main>
+
+    <dialog id="reset-dialog" aria-labelledby="reset-title" aria-describedby="reset-description">
+      <h2 id="reset-title">Zerar total?</h2>
+      <p id="reset-description">Os valores somados serão apagados deste navegador.</p>
+      <form method="dialog" class="dialog-actions">
+        <button value="cancel" autofocus>Cancelar</button>
+        <button type="button" id="confirm-reset" class="danger">Zerar total</button>
+      </form>
+    </dialog>
+  </body>
+</html>

@@ -1,0 +1,21 @@
+# Soma
+
+PWA em tema escuro para somar valores e consultar o histórico no próprio navegador. Digite no teclado e toque em **OK**. Use o ícone no canto superior para ver o total, os valores na ordem de inclusão e a opção **Zerar total**.
+
+## Rodar no computador
+
+```sh
+node server.mjs
+```
+
+Abra [a prévia local](http://127.0.0.1:4173/).
+
+## Publicar no Netlify
+
+Importe o repositório do GitHub. O `netlify.toml` aponta para a pasta `dist`, que contém o app pronto. Deixe o comando de build em branco.
+
+Abra o endereço HTTPS no celular e use a opção de instalar o app ou adicioná-lo à tela inicial pelo navegador. Depois que o app termina de carregar na primeira visita, pode ser usado offline.
+
+No iPhone, adicione pelo Safari à tela inicial e abra pelo ícone do Soma. O fundo escuro acompanha a área da barra de status no modo instalado, com os controles dentro da área segura.
+
+Os valores ficam no `localStorage` do navegador e endereço em que foram lançados. Limpar os dados do site apaga o histórico.

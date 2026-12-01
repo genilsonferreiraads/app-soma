@@ -38,6 +38,17 @@ body { margin: 0; }
   background: none;
 }
 
+.privacy-clock {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  color: #777;
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  pointer-events: none;
+}
+
 .privacy-pad {
   position: absolute;
   inset: 0;

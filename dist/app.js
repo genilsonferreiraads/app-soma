@@ -10,6 +10,7 @@ const timeFormat = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "
 const app = document.querySelector(".app");
 const privacyScreen = document.querySelector("#privacy-screen");
 const privacyActivate = document.querySelector("#privacy-activate");
+const privacyClock = document.querySelector("#privacy-clock");
 const privacyPad = document.querySelector("#privacy-pad");
 const themeColor = document.querySelector('meta[name="theme-color"]');
 const defaultThemeColor = themeColor.content;
@@ -33,6 +34,7 @@ let entries = [];
 let saving = false;
 let savedTimer;
 let privacyTimer;
+let privacyClockTimer;
 let lastActivity = Date.now();
 let focusBeforePrivacy;
 let privacyEntry = "";
@@ -265,6 +267,16 @@ function persistPrivacyLock(locked) {
   }
 }
 
+function refreshPrivacyClock() {
+  window.clearTimeout(privacyClockTimer);
+  if (privacyClock.hidden || document.hidden) return;
+
+  const now = new Date();
+  privacyClock.textContent = timeFormat.format(now);
+  privacyClock.dateTime = now.toISOString();
+  privacyClockTimer = window.setTimeout(refreshPrivacyClock, 60000 - now.getTime() % 60000);
+}
+
 function hideForPrivacy() {
   if (!privacyScreen.hidden) return;
   window.clearTimeout(privacyTimer);
@@ -274,7 +286,9 @@ function hideForPrivacy() {
   document.documentElement.setAttribute("data-private", "");
   themeColor.content = "#000000";
   resetPrivacyPad();
+  privacyClock.hidden = false;
   privacyScreen.hidden = false;
+  refreshPrivacyClock();
   privacyActivate.focus({ preventScroll: true });
   persistPrivacyLock(true);
 }
@@ -308,6 +322,8 @@ function showApp() {
 function showPrivacyPad() {
   if (!privacyPad.hidden) return;
   privacyActivate.hidden = true;
+  privacyClock.hidden = true;
+  window.clearTimeout(privacyClockTimer);
   privacyPad.hidden = false;
   privacyPad.focus({ preventScroll: true });
 }
@@ -340,7 +356,8 @@ privacyPad.addEventListener("click", (event) => {
 });
 
 function resumePrivacy() {
-  if (isPrivacyLocked()) hideForPrivacy();
+  if (!privacyScreen.hidden) refreshPrivacyClock();
+  else if (isPrivacyLocked()) hideForPrivacy();
   else schedulePrivacy();
 }
 
@@ -351,6 +368,7 @@ for (const event of ["pointerdown", "keydown", "click", "wheel", "scroll"]) {
 window.addEventListener("pageshow", resumePrivacy);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") resumePrivacy();
+  else window.clearTimeout(privacyClockTimer);
 });
 
 document.querySelector("#keypad").addEventListener("click", (event) => {

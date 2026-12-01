@@ -50,7 +50,7 @@ let lastActivity = Date.now();
 let focusBeforePrivacy;
 let privacyEntry = "";
 let faceAuth;
-let faceCredential;
+let faceCredential = readFaceCredential();
 let faceSetupPending = false;
 let faceRequest;
 
@@ -473,18 +473,22 @@ function unlockPrivacyScreen() {
   showApp();
 }
 
-function restoreFaceCredential() {
-  if (!faceAuth) return;
-
-  faceRequest?.abort();
-  faceCredential = null;
+function readFaceCredential() {
   try {
     const saved = JSON.parse(localStorage.getItem(faceStorageKey));
     const isBase64url = (value) => typeof value === "string" && /^[\w-]+$/.test(value);
-    if (isBase64url(saved?.id) && isBase64url(saved.publicKey)) faceCredential = saved;
+    if (isBase64url(saved?.id) && isBase64url(saved.publicKey)) return saved;
   } catch {
     // The PIN remains available when the device credential cannot be read.
   }
+  return null;
+}
+
+function restoreFaceCredential() {
+  faceRequest?.abort();
+  faceCredential = readFaceCredential();
+  if (!faceAuth) return;
+
   faceSettings.hidden = false;
   faceManage.textContent = faceCredential ? "Desativar Face ID" : "Ativar Face ID";
   faceUnlock.hidden = !faceCredential;
@@ -533,7 +537,7 @@ faceManage.addEventListener("click", async () => {
 });
 
 async function unlockWithFaceId() {
-  if (!faceCredential || faceRequest || privacyScreen.hidden || privacyPad.hidden) return;
+  if (!faceAuth || !faceCredential || faceRequest || privacyScreen.hidden || privacyPad.hidden) return;
 
   const request = new AbortController();
   faceRequest = request;
@@ -541,7 +545,7 @@ async function unlockWithFaceId() {
   window.clearTimeout(privacyTimer);
   try {
     const verified = await faceAuth.verify(faceCredential, request.signal);
-    if (verified && faceRequest === request && !request.signal.aborted) unlockPrivacyScreen();
+    if (verified && faceRequest === request && !request.signal.aborted && !document.hidden) unlockPrivacyScreen();
   } catch {
     // Keep the keypad available if iOS cancels or rejects the verification.
   } finally {
@@ -580,10 +584,24 @@ function resumeApp() {
   scheduleDayBoundary();
 }
 
+function lockWhenLeaving() {
+  if (faceCredential) hideForPrivacy();
+}
+
 window.addEventListener("pageshow", resumeApp);
+window.addEventListener("pagehide", lockWhenLeaving);
+window.addEventListener("blur", () => {
+  if (navigator.standalone || window.matchMedia("(display-mode: standalone)").matches) {
+    lockWhenLeaving();
+  }
+});
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") resumeApp();
-  else window.clearTimeout(privacyClockTimer);
+  if (document.visibilityState === "visible") {
+    resumeApp();
+  } else {
+    lockWhenLeaving();
+    window.clearTimeout(privacyClockTimer);
+  }
 });
 
 document.querySelector("#keypad").addEventListener("click", (event) => {
@@ -701,7 +719,7 @@ confirmRemoval.addEventListener("click", async () => {
 });
 
 renderDraft();
-const startsLocked = isPrivacyLocked();
+const startsLocked = Boolean(faceCredential) || isPrivacyLocked();
 if (startsLocked) {
   hideForPrivacy();
   window.requestAnimationFrame(() => window.setTimeout(restoreEntries, 0));

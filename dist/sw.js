@@ -1,5 +1,5 @@
 const cachePrefix = "app-soma:";
-const cacheName = cachePrefix + "v3";
+const cacheName = cachePrefix + "v4";
 const shell = [
   "./index.html",
   "./app.css",

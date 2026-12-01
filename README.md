@@ -1,6 +1,6 @@
 # Soma
 
-PWA em tema escuro para somar valores e consultar o histórico no próprio navegador. Digite no teclado e toque em **OK**. Use o ícone no canto superior para ver o total, os valores na ordem de inclusão e a opção **Zerar total**.
+PWA em tema escuro para somar valores e consultar o histórico no próprio navegador. Digite no teclado e toque em **OK**. Use o ícone no canto superior para ver o total, os valores do mais recente ao mais antigo e a opção **Zerar total**.
 
 ## Rodar no computador
 

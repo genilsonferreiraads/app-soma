@@ -68,7 +68,7 @@ function renderHistory() {
     sum += cents;
     const item = document.createElement("li");
     item.textContent = formatCents(cents);
-    items.append(item);
+    items.prepend(item);
   }
   entriesList.replaceChildren(items);
   showAmount(total, formatCents(sum));

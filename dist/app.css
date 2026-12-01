@@ -39,30 +39,50 @@ body { margin: 0; }
   background: none;
 }
 
-.privacy-code {
+.privacy-pad {
   position: absolute;
-  top: 34%;
-  left: 50%;
-  width: 8rem;
-  height: 3rem;
-  padding: 0 0 0 .45rem;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--muted);
-  caret-color: transparent;
-  font: inherit;
-  font-size: 1.25rem;
-  letter-spacing: .45rem;
-  text-align: center;
-  transform: translate(-50%, -50%);
+  inset: 0;
+  display: flex;
+  overflow: auto;
+  padding: max(.75rem, env(safe-area-inset-top))
+    max(.75rem, env(safe-area-inset-right))
+    max(.75rem, env(safe-area-inset-bottom))
+    max(.75rem, env(safe-area-inset-left));
 }
+
+.privacy-panel {
+  display: grid;
+  width: min(100%, 17rem);
+  gap: clamp(.8rem, 4svh, 1.8rem);
+  margin: auto;
+}
+
+.privacy-dots { display: flex; justify-content: center; gap: .8rem; }
+.privacy-dots span { width: .58rem; height: .58rem; border: 1px solid var(--muted); border-radius: 50%; }
+.privacy-dots [data-filled] { background: var(--muted); }
+
+.privacy-keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; }
+.privacy-keys button {
+  display: grid;
+  place-items: center;
+  min-height: clamp(2.75rem, 9svh, 3.9rem);
+  padding: .2rem;
+  border: 0;
+  border-radius: .95rem;
+  background: transparent;
+  color: #eee;
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.privacy-zero { grid-column: 2; }
+.privacy-keys button:active { background: var(--key); }
 
 button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 button { font: inherit; cursor: pointer; }
 a { color: inherit; text-decoration: none; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.privacy-activate:focus-visible, .privacy-code:focus-visible { outline: none; }
+.privacy-activate:focus-visible, .privacy-pad:focus-visible { outline: none; }
 
 .sr-only {
   position: absolute;
@@ -338,6 +358,7 @@ dialog p { margin: 0; color: var(--muted); line-height: 1.5; }
 .dialog-actions .danger { background: var(--danger); color: #331916; font-weight: 700; }
 
 @media (hover: hover) {
+  .privacy-keys button:hover { background: var(--key); }
   .icon-link:hover, .reset:hover, .keypad button:hover { background: var(--raised); }
   .keypad .confirm-key:hover { background: #168056; }
   .dialog-actions button:hover { filter: brightness(1.1); }

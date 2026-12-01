@@ -10,7 +10,8 @@ const timeFormat = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "
 const app = document.querySelector(".app");
 const privacyScreen = document.querySelector("#privacy-screen");
 const privacyActivate = document.querySelector("#privacy-activate");
-const privacyCode = document.querySelector("#privacy-code");
+const privacyPad = document.querySelector("#privacy-pad");
+const privacyDots = privacyPad.querySelectorAll(".privacy-dots span");
 const themeColor = document.querySelector('meta[name="theme-color"]');
 const defaultThemeColor = themeColor.content;
 const calculator = document.querySelector("#calculator");
@@ -35,6 +36,7 @@ let savedTimer;
 let privacyTimer;
 let lastActivity = Date.now();
 let focusBeforePrivacy;
+let privacyEntry = "";
 
 function readDraft() {
   try {
@@ -272,8 +274,7 @@ function hideForPrivacy() {
   app.inert = true;
   document.documentElement.setAttribute("data-private", "");
   themeColor.content = "#000000";
-  privacyCode.value = "";
-  privacyCode.hidden = true;
+  resetPrivacyPad();
   privacyScreen.hidden = false;
   privacyActivate.focus({ preventScroll: true });
   persistPrivacyLock(true);
@@ -305,33 +306,53 @@ function showApp() {
   recordActivity();
 }
 
-function focusPrivacyCode() {
-  privacyCode.hidden = false;
-  privacyCode.focus({ preventScroll: true });
+function showPrivacyPad() {
+  if (!privacyPad.hidden) return;
+  privacyActivate.hidden = true;
+  privacyPad.hidden = false;
+  privacyPad.focus({ preventScroll: true });
 }
 
-privacyActivate.addEventListener("click", focusPrivacyCode);
-privacyActivate.addEventListener("keydown", (event) => {
-  if (!/^\d$/.test(event.key) || event.ctrlKey || event.altKey || event.metaKey) return;
-  event.preventDefault();
-  focusPrivacyCode();
-  privacyCode.value = event.key;
-});
+function renderPrivacyDots() {
+  privacyDots.forEach((dot, index) => dot.toggleAttribute("data-filled", index < privacyEntry.length));
+}
 
-privacyCode.addEventListener("input", () => {
-  const code = privacyCode.value.replace(/\D/g, "").slice(0, privacyPin.length);
-  privacyCode.value = code;
-  if (code.length !== privacyPin.length) return;
+function resetPrivacyPad() {
+  privacyEntry = "";
+  renderPrivacyDots();
+  privacyPad.hidden = true;
+  privacyActivate.hidden = false;
+}
 
-  privacyCode.value = "";
-  privacyCode.blur();
-  privacyCode.hidden = true;
-  if (code !== privacyPin) {
+function enterPrivacyDigit(digit) {
+  showPrivacyPad();
+  privacyEntry += digit;
+  if (privacyEntry.length < privacyPin.length) {
+    renderPrivacyDots();
+    return;
+  }
+
+  const matches = privacyEntry === privacyPin;
+  resetPrivacyPad();
+  if (!matches) {
     privacyActivate.focus({ preventScroll: true });
     return;
   }
   persistPrivacyLock(false);
   showApp();
+}
+
+function erasePrivacyDigit() {
+  privacyEntry = privacyEntry.slice(0, -1);
+  renderPrivacyDots();
+}
+
+privacyActivate.addEventListener("click", showPrivacyPad);
+privacyPad.addEventListener("click", (event) => {
+  const key = event.target.closest("button");
+  if (!key) return;
+  if (key.hasAttribute("data-pin-backspace")) erasePrivacyDigit();
+  else enterPrivacyDigit(key.dataset.pinDigit);
 });
 
 function resumePrivacy() {
@@ -357,9 +378,21 @@ document.querySelector("#keypad").addEventListener("click", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
-  if (!privacyScreen.hidden || calculator.hidden || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+  if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
 
   const key = event.key;
+  if (!privacyScreen.hidden) {
+    if (/^\d$/.test(key)) {
+      event.preventDefault();
+      enterPrivacyDigit(key);
+    } else if (key === "Backspace" && !privacyPad.hidden) {
+      event.preventDefault();
+      erasePrivacyDigit();
+    }
+    return;
+  }
+
+  if (calculator.hidden) return;
   if (/^[0-9.,]$/.test(key)) {
     event.preventDefault();
     typeDigit(key === "." ? "," : key);

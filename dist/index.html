@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR" data-private>
+<html lang="pt-BR">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -14,7 +14,7 @@
     <script type="module" src="./app.js"></script>
   </head>
   <body>
-    <main class="app" inert>
+    <main class="app">
       <section id="calculator" aria-label="Somar valores">
         <header class="topbar">
           <h1 class="sr-only">Soma</h1>
@@ -67,33 +67,8 @@
 
         <p id="empty" class="empty">Nenhum valor somado ainda.</p>
         <ol id="entries" class="entries" aria-label="Valores adicionados"></ol>
-        <div id="face-settings" class="face-settings" hidden>
-          <button type="button" id="face-manage" class="face-action">Ativar Face ID</button>
-          <p id="face-message" class="feedback" role="status" hidden></p>
-        </div>
       </section>
     </main>
-
-    <div id="privacy-screen" class="privacy-screen" hidden>
-      <button type="button" id="privacy-activate" class="privacy-activate" aria-label="Digitar código"></button>
-      <time id="privacy-clock" class="privacy-clock" hidden></time>
-      <div id="privacy-pad" class="privacy-pad" role="group" aria-label="Desbloquear Soma" tabindex="-1" hidden>
-        <div class="privacy-panel">
-          <div class="privacy-keys">
-            <button type="button" data-pin-digit="7">7</button>
-            <button type="button" data-pin-digit="8">8</button>
-            <button type="button" data-pin-digit="9">9</button>
-            <button type="button" data-pin-digit="4">4</button>
-            <button type="button" data-pin-digit="5">5</button>
-            <button type="button" data-pin-digit="6">6</button>
-            <button type="button" data-pin-digit="1">1</button>
-            <button type="button" data-pin-digit="2">2</button>
-            <button type="button" data-pin-digit="3">3</button>
-          </div>
-          <button type="button" id="face-unlock" class="face-action" hidden>Face ID</button>
-        </div>
-      </div>
-    </div>
 
     <dialog id="reset-dialog" aria-labelledby="reset-title" aria-describedby="reset-description">
       <h2 id="reset-title">Zerar total?</h2>

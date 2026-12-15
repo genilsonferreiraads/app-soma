@@ -5,7 +5,6 @@ const types = {
   "index.html": "text/html; charset=utf-8",
   "app.css": "text/css; charset=utf-8",
   "app.js": "text/javascript; charset=utf-8",
-  "face-id.js": "text/javascript; charset=utf-8",
   "sw.js": "text/javascript; charset=utf-8",
   "manifest.webmanifest": "application/manifest+json",
   "icon-192.png": "image/png",
@@ -14,7 +13,7 @@ const types = {
 };
 
 const port = Number(process.argv[2] ?? 4173);
-const host = "127.0.0.1";
+const host = process.env.HOST ?? "127.0.0.1";
 const server = createServer(async (request, response) => {
   const pathname = new URL(request.url, "http://localhost").pathname;
   const file = pathname === "/" ? "index.html" : pathname.slice(1);

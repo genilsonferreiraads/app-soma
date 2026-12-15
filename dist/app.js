@@ -2,23 +2,8 @@ const storageKey = "app-soma:valores:v1";
 const draftKey = "app-soma:rascunho";
 const historyHash = "#valores";
 const maxWholeDigits = 12;
-const privacyDelay = 5000;
-const privacyLockKey = "app-soma:privacidade";
-const privacyPin = "2258";
-const faceStorageKey = "app-soma:face-id";
 const numberFormat = new Intl.NumberFormat("pt-BR");
 const timeFormat = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const app = document.querySelector(".app");
-const privacyScreen = document.querySelector("#privacy-screen");
-const privacyActivate = document.querySelector("#privacy-activate");
-const privacyClock = document.querySelector("#privacy-clock");
-const privacyPad = document.querySelector("#privacy-pad");
-const faceSettings = document.querySelector("#face-settings");
-const faceManage = document.querySelector("#face-manage");
-const faceUnlock = document.querySelector("#face-unlock");
-const faceMessage = document.querySelector("#face-message");
-const themeColor = document.querySelector('meta[name="theme-color"]');
-const defaultThemeColor = themeColor.content;
 const calculator = document.querySelector("#calculator");
 const historyScreen = document.querySelector("#history");
 const amount = document.querySelector("#amount");
@@ -44,15 +29,6 @@ let dayTimer;
 let saving = false;
 let entryToDelete = null;
 let savedTimer;
-let privacyTimer;
-let privacyClockTimer;
-let lastActivity = Date.now();
-let focusBeforePrivacy;
-let privacyEntry = "";
-let faceAuth;
-let faceCredential = readFaceCredential();
-let faceSetupPending = false;
-let faceRequest;
 
 function readDraft() {
   try {
@@ -351,259 +327,6 @@ function renderScreen(moveFocus = false) {
   }
 }
 
-function isPrivacyLocked() {
-  try {
-    return localStorage.getItem(privacyLockKey) === "locked";
-  } catch {
-    return false;
-  }
-}
-
-function persistPrivacyLock(locked) {
-  try {
-    if (locked) localStorage.setItem(privacyLockKey, "locked");
-    else localStorage.removeItem(privacyLockKey);
-  } catch {
-    // Privacy still applies in the active page.
-  }
-}
-
-function refreshPrivacyClock() {
-  window.clearTimeout(privacyClockTimer);
-  if (privacyClock.hidden || document.hidden) return;
-
-  const now = new Date();
-  privacyClock.textContent = timeFormat.format(now);
-  privacyClock.dateTime = now.toISOString();
-  privacyClockTimer = window.setTimeout(refreshPrivacyClock, 60000 - now.getTime() % 60000);
-}
-
-function showPrivacyClock(centered = false) {
-  privacyClock.toggleAttribute("data-centered", centered);
-  privacyClock.hidden = false;
-  refreshPrivacyClock();
-}
-
-function hideForPrivacy() {
-  if (!privacyScreen.hidden) return;
-  focusBeforePrivacy = resetDialog.open ? backLink : document.activeElement;
-  if (resetDialog.open) resetDialog.close();
-  app.inert = true;
-  document.documentElement.setAttribute("data-private", "");
-  themeColor.content = "#000000";
-  resetPrivacyPad();
-  privacyScreen.hidden = false;
-  showPrivacyClock();
-  privacyActivate.focus({ preventScroll: true });
-  persistPrivacyLock(true);
-}
-
-function schedulePrivacy() {
-  window.clearTimeout(privacyTimer);
-  if (faceSetupPending || faceRequest || (!privacyScreen.hidden && privacyPad.hidden)) return;
-
-  const onIdle = privacyScreen.hidden ? hideForPrivacy : hideIdlePrivacyPad;
-  const elapsed = Math.max(0, Date.now() - lastActivity);
-  if (elapsed >= privacyDelay) onIdle();
-  else privacyTimer = window.setTimeout(onIdle, privacyDelay - elapsed);
-}
-
-function recordActivity() {
-  lastActivity = Date.now();
-  schedulePrivacy();
-}
-
-function showApp() {
-  privacyScreen.hidden = true;
-  app.inert = false;
-  document.documentElement.removeAttribute("data-private");
-  themeColor.content = defaultThemeColor;
-  if (app.contains(focusBeforePrivacy) && !focusBeforePrivacy.closest("[hidden]")) {
-    focusBeforePrivacy.focus({ preventScroll: true });
-  }
-  recordActivity();
-}
-
-function showPrivacyPad() {
-  if (!privacyPad.hidden) return;
-  privacyActivate.hidden = true;
-  privacyClock.hidden = true;
-  window.clearTimeout(privacyClockTimer);
-  privacyPad.hidden = false;
-  privacyPad.focus({ preventScroll: true });
-  recordActivity();
-}
-
-function resetPrivacyPad() {
-  faceRequest?.abort();
-  faceRequest = null;
-  faceUnlock.disabled = false;
-  window.clearTimeout(privacyTimer);
-  privacyEntry = "";
-  privacyPad.hidden = true;
-  privacyActivate.hidden = false;
-}
-
-function hideIdlePrivacyPad() {
-  resetPrivacyPad();
-  showPrivacyClock();
-  privacyActivate.focus({ preventScroll: true });
-}
-
-function enterPrivacyDigit(digit) {
-  showPrivacyPad();
-  privacyEntry += digit;
-  if (privacyEntry.length < privacyPin.length) {
-    recordActivity();
-    return;
-  }
-
-  if (privacyEntry === privacyPin) {
-    unlockPrivacyScreen();
-  } else {
-    resetPrivacyPad();
-    showPrivacyClock(true);
-    privacyActivate.focus({ preventScroll: true });
-  }
-}
-
-function unlockPrivacyScreen() {
-  resetPrivacyPad();
-  persistPrivacyLock(false);
-  showApp();
-}
-
-function readFaceCredential() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(faceStorageKey));
-    const isBase64url = (value) => typeof value === "string" && /^[\w-]+$/.test(value);
-    if (isBase64url(saved?.id) && isBase64url(saved.publicKey)) return saved;
-  } catch {
-    // The PIN remains available when the device credential cannot be read.
-  }
-  return null;
-}
-
-function restoreFaceCredential() {
-  faceRequest?.abort();
-  faceCredential = readFaceCredential();
-  if (!faceAuth) return;
-
-  faceSettings.hidden = false;
-  faceManage.textContent = faceCredential ? "Desativar Face ID" : "Ativar Face ID";
-  faceUnlock.hidden = !faceCredential;
-  privacyActivate.setAttribute("aria-label", faceCredential ? "Desbloquear Soma" : "Digitar código");
-}
-
-async function prepareFaceId() {
-  if (!window.isSecureContext || !/\biPhone\b/.test(navigator.userAgent) || !window.PublicKeyCredential) return;
-
-  try {
-    const auth = await import("./face-id.js");
-    if (!(await auth.isAvailable())) return;
-    faceAuth = auth;
-    restoreFaceCredential();
-  } catch {
-    // The PIN remains available on unsupported browsers.
-  }
-}
-
-faceManage.addEventListener("click", async () => {
-  if (!faceAuth || faceSetupPending || !privacyScreen.hidden) return;
-
-  faceMessage.hidden = true;
-  faceSetupPending = true;
-  faceManage.disabled = true;
-  window.clearTimeout(privacyTimer);
-  try {
-    if (faceCredential) {
-      localStorage.removeItem(faceStorageKey);
-    } else {
-      const credential = await faceAuth.register();
-      if (!privacyScreen.hidden) return;
-      localStorage.setItem(faceStorageKey, JSON.stringify(credential));
-    }
-    restoreFaceCredential();
-  } catch (error) {
-    if (error?.name !== "NotAllowedError" && error?.name !== "AbortError") {
-      showMessage(faceMessage, "Não foi possível alterar o Face ID.", true);
-      faceMessage.hidden = false;
-    }
-  } finally {
-    faceSetupPending = false;
-    faceManage.disabled = false;
-    if (privacyScreen.hidden) recordActivity();
-  }
-});
-
-async function unlockWithFaceId() {
-  if (!faceAuth || !faceCredential || faceRequest || privacyScreen.hidden || privacyPad.hidden) return;
-
-  const request = new AbortController();
-  faceRequest = request;
-  faceUnlock.disabled = true;
-  window.clearTimeout(privacyTimer);
-  try {
-    const verified = await faceAuth.verify(faceCredential, request.signal);
-    if (verified && faceRequest === request && !request.signal.aborted && !document.hidden) unlockPrivacyScreen();
-  } catch {
-    // Keep the keypad available if iOS cancels or rejects the verification.
-  } finally {
-    if (faceRequest === request) {
-      faceUnlock.disabled = false;
-      faceRequest = null;
-      recordActivity();
-    }
-  }
-}
-
-privacyActivate.addEventListener("click", () => {
-  showPrivacyPad();
-  void unlockWithFaceId();
-});
-faceUnlock.addEventListener("click", unlockWithFaceId);
-privacyPad.addEventListener("click", (event) => {
-  const key = event.target.closest("[data-pin-digit]");
-  if (key) enterPrivacyDigit(key.dataset.pinDigit);
-});
-
-function resumePrivacy() {
-  if (!privacyScreen.hidden && privacyPad.hidden) refreshPrivacyClock();
-  else if (privacyScreen.hidden && isPrivacyLocked()) hideForPrivacy();
-  else schedulePrivacy();
-}
-
-for (const event of ["pointerdown", "keydown", "click", "wheel", "scroll"]) {
-  window.addEventListener(event, () => {
-    if (privacyScreen.hidden) recordActivity();
-  }, { capture: true, passive: true });
-}
-
-function resumeApp() {
-  resumePrivacy();
-  scheduleDayBoundary();
-}
-
-function lockWhenLeaving() {
-  if (faceCredential) hideForPrivacy();
-}
-
-window.addEventListener("pageshow", resumeApp);
-window.addEventListener("pagehide", lockWhenLeaving);
-window.addEventListener("blur", () => {
-  if (navigator.standalone || window.matchMedia("(display-mode: standalone)").matches) {
-    lockWhenLeaving();
-  }
-});
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") {
-    resumeApp();
-  } else {
-    lockWhenLeaving();
-    window.clearTimeout(privacyClockTimer);
-  }
-});
-
 document.querySelector("#keypad").addEventListener("click", (event) => {
   const key = event.target.closest("button");
   if (!key) return;
@@ -625,14 +348,6 @@ document.addEventListener("keydown", (event) => {
   if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
 
   const key = event.key;
-  if (!privacyScreen.hidden) {
-    if (/^\d$/.test(key)) {
-      event.preventDefault();
-      enterPrivacyDigit(key);
-    }
-    return;
-  }
-
   if (calculator.hidden) return;
   if (/^[0-9.,]$/.test(key)) {
     event.preventDefault();
@@ -664,11 +379,15 @@ backLink.addEventListener("click", (event) => {
   }
 });
 
+window.addEventListener("pageshow", scheduleDayBoundary);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) scheduleDayBoundary();
+});
+
 window.addEventListener("hashchange", () => renderScreen(true));
 window.addEventListener("storage", (event) => {
   if (event.key === storageKey || event.key === null) restoreEntries();
-  if (event.key === privacyLockKey && event.newValue === "locked") hideForPrivacy();
-  if (event.key === faceStorageKey || event.key === null) restoreFaceCredential();
+
 });
 
 function openRemovalDialog(entry) {
@@ -719,17 +438,9 @@ confirmRemoval.addEventListener("click", async () => {
 });
 
 renderDraft();
-const startsLocked = Boolean(faceCredential) || isPrivacyLocked();
-if (startsLocked) {
-  hideForPrivacy();
-  window.requestAnimationFrame(() => window.setTimeout(restoreEntries, 0));
-} else {
-  restoreEntries();
-}
+restoreEntries();
 renderScreen();
-if (!startsLocked) showApp();
 scheduleDayBoundary();
-void prepareFaceId();
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch((error) => {

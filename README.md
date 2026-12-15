@@ -4,10 +4,6 @@ PWA em tema escuro para somar valores e consultar o histórico no próprio naveg
 
 Use a lixeira ao lado de um lançamento para apagar só aquele valor, após confirmar.
 
-A tela entra em modo de privacidade após 5 segundos sem interação. Toque na tela preta para abrir o teclado numérico do app e digite o código para retomar. Se o app recarregar enquanto a tela estiver preta, o código continua sendo exigido.
-
-No iPhone, na versão HTTPS do Soma, abra o histórico e toque em **Ativar Face ID** para cadastrar a chave de acesso. Depois, um toque na tela preta solicita a verificação do iPhone, com o código do app como opção. Com o Face ID ativado, sair ou reabrir o Soma exige um novo desbloqueio.
-
 O total e os lançamentos são zerados na virada do dia, pelo horário do aparelho. A tela inicial mostra **Zerado** quando ainda não há valores no dia.
 
 ## Rodar no computador
@@ -16,7 +12,7 @@ O total e os lançamentos são zerados na virada do dia, pelo horário do aparel
 node server.mjs
 ```
 
-Abra [a prévia local](http://127.0.0.1:4173/).
+Abra [a prévia local](http://127.0.0.1:4173/). Para testar no celular na mesma rede Wi-Fi, no PowerShell execute `$env:HOST="0.0.0.0"; node server.mjs` e abra o IP do computador na porta 4173. A prévia HTTP pela rede permite testar a interface e os valores locais. O modo offline PWA requer HTTPS ou localhost.
 
 ## Publicar no Netlify
 

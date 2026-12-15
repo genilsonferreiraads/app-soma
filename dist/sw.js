@@ -1,11 +1,10 @@
 const cachePrefix = "app-soma:";
 // Bump the version when changing a cached file.
-const cacheName = cachePrefix + "v16";
+const cacheName = cachePrefix + "v17";
 const shell = [
   "./index.html",
   "./app.css",
   "./app.js",
-  "./face-id.js",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png",
@@ -18,7 +17,11 @@ const assetPaths = new Set(assets.map((url) => url.pathname));
 
 self.addEventListener("install", (event) => {
   const requests = assets.map((url) => new Request(url, { cache: "reload" }));
-  event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(requests)));
+  event.waitUntil((async () => {
+    const cache = await caches.open(cacheName);
+    await cache.addAll(requests);
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener("activate", (event) => {

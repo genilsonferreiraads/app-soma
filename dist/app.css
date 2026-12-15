@@ -22,115 +22,13 @@ body { margin: 0; }
   touch-action: none;
 }
 
-:root[data-history]:not([data-private]) { overflow-y: auto; touch-action: pan-y; }
-:root[data-private] { background: #000; }
-:root::-webkit-scrollbar, .privacy-pad::-webkit-scrollbar { display: none; }
-.app[inert] { visibility: hidden; }
-
-.privacy-screen {
-  position: fixed;
-  z-index: 1;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  background: #000;
-}
-
-.privacy-activate {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-}
-
-.privacy-clock {
-  position: absolute;
-  inset-inline: 0;
-  top: calc(1rem + env(safe-area-inset-top));
-  color: #777;
-  font-size: .875rem;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  pointer-events: none;
-}
-
-.privacy-clock[data-centered] {
-  top: 50%;
-  transform: translateY(-50%);
-  color: #ececec;
-  font-family: -apple-system, "Segoe UI Variable Display", system-ui, sans-serif;
-  font-size: clamp(4rem, 18vw, 7rem);
-  font-weight: 650;
-  line-height: 1;
-  letter-spacing: -.06em;
-}
-
-.privacy-pad {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  overflow: auto;
-  scrollbar-width: none;
-  touch-action: none;
-  padding: max(.75rem, env(safe-area-inset-top))
-    max(.75rem, env(safe-area-inset-right))
-    max(.75rem, env(safe-area-inset-bottom))
-    max(.75rem, env(safe-area-inset-left));
-}
-
-.privacy-panel {
-  display: grid;
-  width: min(100%, 17rem);
-  gap: .6rem;
-  margin: auto;
-}
-
-.privacy-keys {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: .25rem;
-}
-.privacy-keys button {
-  display: grid;
-  place-items: center;
-  min-height: clamp(2.75rem, 9svh, 3.9rem);
-  padding: .2rem;
-  border: 0;
-  border-radius: .95rem;
-  background: transparent;
-  color: #eee;
-  font-size: 1.5rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.privacy-keys button:active { background: var(--key); }
-
-.face-action {
-  justify-self: center;
-  min-height: 2.75rem;
-  padding: .35rem .75rem;
-  border: 0;
-  border-radius: .75rem;
-  background: transparent;
-  color: var(--muted);
-  font-size: .875rem;
-  font-weight: 600;
-}
-
-.face-action:active { background: var(--key); }
-.face-action:disabled { opacity: .55; cursor: wait; }
-.face-settings { margin-top: auto; padding-top: 1rem; text-align: center; }
-.face-settings .feedback { margin-top: .25rem; text-align: center; }
+:root[data-history] { overflow-y: auto; touch-action: pan-y; }
+:root::-webkit-scrollbar { display: none; }
 
 button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 button { font: inherit; cursor: pointer; }
 a { color: inherit; text-decoration: none; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.privacy-activate:focus-visible, .privacy-pad:focus-visible { outline: none; }
 
 .sr-only {
   position: absolute;
@@ -446,7 +344,6 @@ dialog p { margin: 0; color: var(--muted); line-height: 1.5; }
 .dialog-actions .danger { background: var(--danger); color: #331916; font-weight: 700; }
 
 @media (hover: hover) {
-  .privacy-keys button:hover, .face-action:hover { background: var(--key); }
   .icon-link:hover, .reset:hover, .entry-delete:hover, .keypad button:hover { background: var(--raised); }
   .dialog-actions button:hover { filter: brightness(1.1); }
 }
